@@ -18,11 +18,36 @@ export interface SignUpInput {
   consent: boolean
 }
 
-const configuredBaseUrl = import.meta.env.VITE_ERPNEXT_BASE_URL?.replace(/\/$/, '') ?? ''
 let csrfToken = ''
 
+declare global {
+  interface Window {
+    __MMEL_PORTAL_CONFIG__?: { apiBaseUrl?: string }
+  }
+}
+
+function normaliseBaseUrl(value?: string) {
+  const baseUrl = (value ?? '').trim().replace(/\/$/, '')
+  if (!baseUrl) return ''
+  if (!/^https?:\/\//i.test(baseUrl)) throw new Error('The configured ERPNext API URL is invalid.')
+  return baseUrl
+}
+
+export function getApiBaseUrl() {
+  const windowValue = typeof window !== 'undefined' ? window.__MMEL_PORTAL_CONFIG__?.apiBaseUrl?.trim() : ''
+  const metaValue = typeof document !== 'undefined'
+    ? document.querySelector<HTMLMetaElement>('meta[name="mmel-api-base-url"]')?.content.trim()
+    : ''
+  return normaliseBaseUrl(windowValue || metaValue || import.meta.env.VITE_ERPNEXT_BASE_URL)
+}
+
 export function apiUrl(path: string) {
-  return `${configuredBaseUrl}${path}`
+  const normalisedPath = path.startsWith('/') ? path : `/${path}`
+  return `${getApiBaseUrl()}${normalisedPath}`
+}
+
+export function methodUrl(method: string) {
+  return `/api/method/${method.replace(/^\/+|\/+$/g, '')}`
 }
 
 function serverError(payload: unknown, fallback: string) {
@@ -78,7 +103,7 @@ export function formBody(values: object) {
 
 async function refreshCsrfToken() {
   const result = await frappeRequest<{ csrf_token: string }>(
-    '/api/method/moneygram.moneygram.api.allow_login.get_csrf_token',
+    methodUrl('moneygram.moneygram.api.allow_login.get_csrf_token'),
     { method: 'GET' },
   )
   csrfToken = result.csrf_token
@@ -86,23 +111,34 @@ async function refreshCsrfToken() {
 
 export const authApi = {
   async signIn(email: string, password: string) {
-    await frappeRequest<string>('/api/method/login', {
+    csrfToken = ''
+    await frappeRequest<string>(methodUrl('login'), {
       method: 'POST',
       body: formBody({ usr: email.trim().toLowerCase(), pwd: password }),
     })
-    return this.me()
+    try {
+      return await this.me()
+    } catch (error) {
+      // Frappe can authenticate a valid operator who has no customer profile.
+      // Do not leave that unrelated session active in the customer portal.
+      await frappeRequest<string>(methodUrl('logout'), {
+        method: 'POST', body: new URLSearchParams(),
+      }).catch(() => undefined)
+      csrfToken = ''
+      throw error
+    }
   },
 
   signUp(input: SignUpInput) {
     return frappeRequest<{ customer_id: string; supplier_id: string; membership_card: string; email: string; full_name: string; message: string }>(
-      '/api/method/moneygram.moneygram.api.customer_portal_auth.sign_up',
+      methodUrl('moneygram.moneygram.api.customer_portal_auth.sign_up'),
       { method: 'POST', body: formBody(input) },
     )
   },
 
   me() {
     return frappeRequest<CustomerSession>(
-      '/api/method/moneygram.moneygram.api.customer_portal_auth.me',
+      methodUrl('moneygram.moneygram.api.customer_portal_auth.me'),
       { method: 'GET' },
     ).then(async (customer) => {
       await refreshCsrfToken()
@@ -111,7 +147,17 @@ export const authApi = {
   },
 
   async signOut() {
-    await frappeRequest<string>('/api/method/logout', { method: 'POST', body: new URLSearchParams() })
-    csrfToken = ''
+    try {
+      await frappeRequest<string>(methodUrl('logout'), { method: 'POST', body: new URLSearchParams() })
+    } finally {
+      csrfToken = ''
+    }
+  },
+
+  requestPasswordReset(email: string) {
+    return frappeRequest<void>(methodUrl('frappe.core.doctype.user.user.reset_password'), {
+      method: 'POST',
+      body: formBody({ user: email.trim().toLowerCase() }),
+    })
   },
 }

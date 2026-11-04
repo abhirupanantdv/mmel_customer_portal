@@ -294,7 +294,7 @@ The portal is partway through conversion from the original demonstration UI to l
 | Branches/appointments | Prototype only | Static/demo workflow |
 | Help & Support | Live | ERPNext Company and Issue |
 | Settings | Prototype only | Static/demo workflow |
-| Password reset | Prototype only | No live reset delivery |
+| Password reset | Live | Frappe rate-limited password-reset email endpoint |
 | Beneficiaries and detailed histories | Placeholder routes | No backend implementation |
 
 The most recently implemented module is the `Gift Your Loved Ones` prototype. It demonstrates catalogue browsing, pickup/delivery, wrapping, sample payment selection and a downloadable/printable gift card without touching live ERPNext financial records. Notifications, Help & Support, the dashboard and My Limits remain live; My Limits does not infer regulatory usage from legacy free-text request purposes.
@@ -407,7 +407,6 @@ Frappe application packaging verification performed on 30 October 2026:
 - Implement branch details, service availability and appointments.
 - Add approved support-ticket attachments and customer/operator threaded communication; core Issue creation and status history are live.
 - Implement customer settings and security controls.
-- Implement real forgot-password email delivery and time-limited reset flow.
 
 ### Production readiness
 
@@ -462,7 +461,7 @@ The frontend uses Frappe session cookies with `credentials: include` and obtains
 
 ### Same-origin production API
 
-`VITE_ERPNEXT_BASE_URL` may be used when explicitly required, but production is designed to call same-origin `/api` paths. Local Vite proxying is development-only.
+The shared API client resolves the API origin dynamically from `window.__MMEL_PORTAL_CONFIG__.apiBaseUrl`, the `mmel-api-base-url` meta tag, `VITE_ERPNEXT_BASE_URL`, or same-origin in that order. Production remains designed for same-origin `/api` paths; cross-origin use requires approved CORS, cookie and CSRF configuration. Local Vite proxying is development-only.
 
 ### Money values and rates
 

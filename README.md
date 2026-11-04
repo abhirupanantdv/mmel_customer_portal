@@ -52,7 +52,7 @@ bench build --app mmel_customer_portal
 bench --site mmel.local clear-cache
 ```
 
-The portal is then served by the same ERPNext origin at `/customer-portal`. Nested React routes also resolve through Frappe, so URLs such as `/customer-portal/login` and `/customer-portal/dashboard` work on refresh. Existing `/verify-card/...` QR links redirect to the new portal path. API requests use same-origin `/api` URLs; no production ERPNext hostname is embedded in the application bundle.
+The portal is then served by the same ERPNext origin at `/customer-portal`. Nested React routes also resolve through Frappe, so URLs such as `/customer-portal/login` and `/customer-portal/dashboard` work on refresh. Existing `/verify-card/...` QR links redirect to the new portal path. API requests use same-origin `/api` URLs by default; no production ERPNext hostname is embedded in the application bundle. An approved external host can be supplied at runtime with `window.__MMEL_PORTAL_CONFIG__ = { apiBaseUrl: "https://erp.example" }` or the `mmel-api-base-url` meta tag before the portal bundle loads. Build-time `VITE_ERPNEXT_BASE_URL` remains the final fallback.
 
 The server's existing `moneygram` app must already include the portal API and DocType files mirrored under `erpnext/moneygram/`. Installing `mmel_customer_portal` does not overwrite that app.
 

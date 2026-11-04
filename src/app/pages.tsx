@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -342,15 +342,19 @@ export function PlaceholderPage({ title, description, icon: Icon = FileCheck2 }:
   return <><PageHeader eyebrow="Demo workflow" title={title} description={description} /><Card><EmptyState icon={<Icon/>} title={`${title} is integration-ready`} body="The route, responsive shell and mock service boundary are in place. Production actions remain unavailable until the corresponding approved backend capability is configured." action={<Link className="btn btn-secondary" to="/dashboard">Return to dashboard</Link>} /></Card></>
 }
 
-const authSchema = z.object({ email: z.string().email('Enter a valid email address'), password: z.string().min(8, 'Use at least 8 characters') })
+const authSchema = z.object({ email: z.string().email('Enter a valid email address'), password: z.string().min(1, 'Enter your password') })
 export function LoginPage() {
-  const navigate = useNavigate(); const signIn = useSession(s => s.signIn)
+  const navigate = useNavigate(); const location = useLocation(); const signIn = useSession(s => s.signIn)
   const form = useForm<z.infer<typeof authSchema>>({ resolver: zodResolver(authSchema), defaultValues: { email: '', password: '' } })
   const submit = async (values: z.infer<typeof authSchema>) => {
-    try { await signIn(values.email, values.password); navigate('/dashboard') }
+    const requested = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from
+    const destination = requested?.pathname?.startsWith('/') && !requested.pathname.startsWith('//')
+      ? `${requested.pathname}${requested.search ?? ''}`
+      : '/dashboard'
+    try { await signIn(values.email, values.password); navigate(destination, { replace: true }) }
     catch (error) { form.setError('root', { message: error instanceof Error ? error.message : 'Unable to sign in.' }) }
   }
-  return <div className="auth-page"><section className="auth-brand"><Logo/><div className="auth-copy"><span className="eyebrow">Your international wallet</span><h1>Your money, transfers and currency — all in one place.</h1><p>A secure customer portal for MH foreign exchange, transfer services, membership and support.</p><div className="auth-points"><span><ShieldCheck/>Secure customer access</span><span><Globe2/>International services</span><span><Landmark/>Branch-connected support</span></div></div><small>Secure access powered by MH MoneyGram ERPNext.</small></section><main className="auth-panel"><div className="mobile-auth-logo"><Logo hideLabel/></div><form onSubmit={form.handleSubmit(submit)}><span className="eyebrow">Welcome back</span><h2>Sign in to your account</h2><p>Use the email address and password registered with MH MoneyGram.</p>{form.formState.errors.root && <div className="form-error" role="alert">{form.formState.errors.root.message}</div>}<Field label="Email address"><Input type="email" autoComplete="email" {...form.register('email')}/>{form.formState.errors.email && <small className="error">{form.formState.errors.email.message}</small>}</Field><Field label="Password"><Input type="password" autoComplete="current-password" {...form.register('password')}/>{form.formState.errors.password && <small className="error">{form.formState.errors.password.message}</small>}</Field><div className="form-meta"><label><input type="checkbox"/>Remember this device</label><Link to="/forgot-password">Forgot password?</Link></div><Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Signing in…' : 'Sign in'}<ArrowRight/></Button><p className="auth-bottom">New customer? <Link to="/register">Create an account</Link></p></form></main></div>
+  return <div className="auth-page"><section className="auth-brand"><Logo/><div className="auth-copy"><span className="eyebrow">Your international wallet</span><h1>Your money, transfers and currency — all in one place.</h1><p>A secure customer portal for MH foreign exchange, transfer services, membership and support.</p><div className="auth-points"><span><ShieldCheck/>Secure customer access</span><span><Globe2/>International services</span><span><Landmark/>Branch-connected support</span></div></div><small>Secure access powered by MH MoneyGram ERPNext.</small></section><main className="auth-panel"><div className="mobile-auth-logo"><Logo hideLabel/></div><form onSubmit={form.handleSubmit(submit)}><span className="eyebrow">Welcome back</span><h2>Sign in to your account</h2><p>Use the email address and password registered with MH MoneyGram.</p>{form.formState.errors.root && <div className="form-error" role="alert">{form.formState.errors.root.message}</div>}<Field label="Email address"><Input type="email" autoComplete="email" {...form.register('email')}/>{form.formState.errors.email && <small className="error">{form.formState.errors.email.message}</small>}</Field><Field label="Password"><Input type="password" autoComplete="current-password" {...form.register('password')}/>{form.formState.errors.password && <small className="error">{form.formState.errors.password.message}</small>}</Field><div className="form-meta"><span>Secure Frappe session</span><Link to="/forgot-password">Forgot password?</Link></div><Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Signing in…' : 'Sign in'}<ArrowRight/></Button><p className="auth-bottom">New customer? <Link to="/register">Create an account</Link></p></form></main></div>
 }
 
 const registerSchema = z.object({
@@ -378,7 +382,20 @@ export function RegisterPage() {
 }
 
 export function ForgotPasswordPage() {
-  return <div className="centered-auth"><Logo/><Card><LockKeyhole/><h1>Reset your password</h1><p>Enter your registered email. A production system would send an approved, time-limited reset link.</p><Field label="Email address"><Input type="email" placeholder="you@example.com"/></Field><Button className="w-full">Send demo reset link</Button><Link to="/login">Back to sign in</Link></Card></div>
+  const [sent, setSent] = useState(false)
+  const form = useForm<{ email: string }>({
+    resolver: zodResolver(z.object({ email: z.string().email('Enter a valid email address') })),
+    defaultValues: { email: '' },
+  })
+  const submit = async ({ email }: { email: string }) => {
+    try {
+      await authApi.requestPasswordReset(email)
+      setSent(true)
+    } catch (error) {
+      form.setError('root', { message: error instanceof Error ? error.message : 'Unable to request a password reset.' })
+    }
+  }
+  return <div className="centered-auth"><Logo/><Card><LockKeyhole/><h1>Reset your password</h1><p>Enter your registered email address. If an active account exists, ERPNext will send a time-limited reset link.</p>{sent ? <div className="form-success" role="status">If this email is registered, password reset instructions have been sent.</div> : <form onSubmit={form.handleSubmit(submit)}>{form.formState.errors.root && <div className="form-error" role="alert">{form.formState.errors.root.message}</div>}<Field label="Email address"><Input type="email" autoComplete="email" placeholder="you@example.com" {...form.register('email')}/>{form.formState.errors.email && <small className="error">{form.formState.errors.email.message}</small>}</Field><Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Sending…' : 'Send reset link'}</Button></form>}<Link to="/login">Back to sign in</Link></Card></div>
 }
 
 export function NotFoundPage() { return <div className="not-found"><strong>404</strong><h1>Page not found</h1><p>The page you requested is not available.</p><Link className="btn btn-primary" to="/dashboard">Go to dashboard</Link></div> }

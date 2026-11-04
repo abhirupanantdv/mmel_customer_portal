@@ -6,7 +6,7 @@ The proposed names below describe frontend capabilities unless explicitly marked
 
 The current portal already uses authenticated Frappe APIs for signup/session, profile/KYC, membership cards, forex requests, money-transfer requests, request receipts, unified customer transaction history, the FJD wallet, statements, My Limits, the dashboard, notifications and Help & Support. Unified Forex/Transfer history remains separate from the wallet ledger and legacy imported transaction tables are not included.
 
-The installable `mmel_customer_portal` Frappe app serves the React application at `/customer-portal`. Production API calls intentionally use relative, same-origin `/api/method/...` URLs so the existing Frappe session cookie and CSRF flow remain on the ERPNext origin. `VITE_ERPNEXT_BASE_URL` is only an optional development override and must remain empty in the Frappe build.
+The installable `mmel_customer_portal` Frappe app serves the React application at `/customer-portal`. Production API calls intentionally use relative, same-origin `/api/method/...` URLs so the existing Frappe session cookie and CSRF flow remain on the ERPNext origin. The shared API client resolves its origin dynamically for every call: `window.__MMEL_PORTAL_CONFIG__.apiBaseUrl`, then the `mmel-api-base-url` meta tag, then `VITE_ERPNEXT_BASE_URL`, and finally same-origin. Runtime cross-origin configuration still requires an explicitly approved CORS, cookie and CSRF deployment; same-origin remains the production default.
 
 ### Dashboard
 
