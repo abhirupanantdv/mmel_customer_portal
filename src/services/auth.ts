@@ -109,6 +109,15 @@ async function refreshCsrfToken() {
   csrfToken = result.csrf_token
 }
 
+async function refreshGuestCsrfToken() {
+  const result = await frappeRequest<{ csrf_token: string }>(
+    methodUrl('moneygram.moneygram.api.customer_portal_auth.get_csrf_token'),
+    { method: 'GET' },
+  )
+  csrfToken = result.csrf_token
+}
+
+
 export const authApi = {
   async signIn(email: string, password: string) {
     csrfToken = ''
@@ -129,7 +138,8 @@ export const authApi = {
     }
   },
 
-  signUp(input: SignUpInput) {
+  async signUp(input: SignUpInput) {
+    await refreshGuestCsrfToken()
     return frappeRequest<{ customer_id: string; supplier_id: string; membership_card: string; email: string; full_name: string; message: string }>(
       methodUrl('moneygram.moneygram.api.customer_portal_auth.sign_up'),
       { method: 'POST', body: formBody(input) },

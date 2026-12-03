@@ -1,5 +1,9 @@
 # MH MoneyGram Customer Portal — Development Handover
 
+> **Current cross-application handover:** Read `/home/erpnext/frappe-mmel/MMEL_CURRENT_HANDOVER.md` first for the November 2026 MMEL system, RBF, sanctions and repository state. This document remains authoritative for customer-portal details.
+
+> **Site policy (5 November 2026):** `rbf-test.local` has been deleted. Use only `mmel.local`, and never create a Frappe site or database without the user's explicit permission. Do not create test users/customers or run state-changing tests without separate approval.
+
 Last updated: 30 October 2026
 
 ## 1. Project architecture and technology stack
